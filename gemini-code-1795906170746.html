@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>YeneBirr - Smart Receipt & Income</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root {
+    --bg-outer: #03150e;
+    --bg-app: #062116;
+    --bg-card: #0c3323;
+    --bg-card-soft: #124630;
+    --mint-panel: #a7f3a0;
+    --mint-panel-dark: #7ce374;
+    --brand-green: #005c34;
+    --brand-gold: #f5b301;
+    --brand-gold-soft: #ffd147;
+    --text-main: #ffffff;
+    --text-muted: #98bfa9;
+    --text-dark: #052216;
+    --border-color: rgba(167, 243, 160, 0.16);
+    --danger: #ff3b3b;
+  }
+
+  body.light-mode {
+    --bg-outer: #dce8e0;
+    --bg-app: #f3f7f4;
+    --bg-card: #ffffff;
+    --bg-card-soft: #e6f0ea;
+    --text-main: #062116;
+    --text-muted: #4b6b5a;
+    --border-color: rgba(6, 33, 22, 0.12);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: system-ui, -apple-system, "Noto Sans Ethiopic", "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-outer);
+    color: var(--text-main);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-app);
+    min-height: 100vh;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  .ico {
+    width: 18px;
+    height: 18px;
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+  .ico-lg { width: 22px; height: 22px; }
+
+  .overlay-screen {
+    position: fixed;
+    inset: 0;
+    max-width: 440px;
+    margin: 0 auto;
+    background: linear-gradient(165deg, #062a1b 0%, #03150e 60%, #093824 100%);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 22px;
+    color: #fff;
+    overflow-y: auto;
+  }
+  .overlay-screen.hidden { display: none; }
+
+  .logo-badge {
+    width: 64px;
+    height: 64px;
+    background: #ffffff;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .brand-title { font-size: 28px; font-weight: 800; }
+  .brand-title span.birr { color: var(--brand-gold); }
+  .brand-tagline { color: var(--brand-gold-soft); font-size: 12px; font-weight: 700; }
+
+  .btn-mint {
+    width: 100%;
+    background: var(--mint-panel);
+    color: var(--text-dark);
+    border: none;
+    border-radius: 999px;
+    padding: 14px 18px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-gold {
+    width: 100%;
+    background: var(--brand-gold);
+    color: #052216;
+    border: none;
+    border-radius: 14px;
+    padding: 13px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-danger {
+    width: 100%;
+    background: var(--danger);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .pin-dots { display: flex; gap: 14px; justify-content: center; margin: 16px 0; }
+  .pin-dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--mint-panel); }
+  .pin-dot.filled { background: var(--brand-gold); border-color: var(--brand-gold); }
+
+  .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pin-key {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff;
+    font-size: 19px;
+    font-weight: 700;
+    padding: 14px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+
+  .top-bar {
+    padding: 14px 16px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .user-chip { display: flex; align-items: center; gap: 10px; }
+  .avatar-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand-green), var(--brand-gold));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    color: #fff;
+    font-size: 14px;
+    border: 2px solid var(--mint-panel);
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+  }
+  .badge-dot {
+    position: absolute;
+    top: 6px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+
+  .et-clock-strip {
+    margin: 0 16px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .et-clock-strip strong { color: var(--brand-gold); font-size: 13px; }
+  .et-clock-strip span { color: var(--text-muted); display: block; font-size: 11px; }
+
+  .mint-hero-card {
+    margin: 0 16px 14px;
+    background: linear-gradient(155deg, #b8f7b2 0%, #8de884 100%);
+    color: var(--text-dark);
+    border-radius: 26px;
+    padding: 18px;
+  }
+  .hero-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .countdown-pill {
+    background: #052216;
+    color: var(--brand-gold-soft);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .balance-amount {
+    font-size: 34px;
+    font-weight: 800;
+    margin: 8px 0 3px;
+    color: #041d12;
+  }
+  .balance-sub {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0c3c27;
+    margin-bottom: 12px;
+  }
+  .wallet-pill-bar {
+    background: rgba(5, 34, 22, 0.12);
+    border-radius: 12px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+
+  .quick-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+  .qa-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 800;
+    color: #052216;
+  }
+  .qa-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #062b1b;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qa-circle.gold { background: var(--brand-gold); color: #052216; }
+
+  .shield-banner {
+    margin: 0 16px 14px;
+    background: #03140d;
+    border: 1px solid rgba(245, 179, 1, 0.35);
+    border-radius: 18px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: #fff;
+  }
+  .shield-banner h4 { font-size: 13px; color: var(--brand-gold); }
+  .shield-banner p { font-size: 11px; color: #b7d7c5; }
+  .shield-btn {
+    background: #fff;
+    color: #052216;
+    border: none;
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .screen { display: none; padding: 0 16px 96px; flex: 1; }
+  .screen.active { display: block; }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 6px 0 12px;
+  }
+  .section-header h3 { font-size: 15px; font-weight: 800; }
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--brand-gold);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .tx-list { display: flex; flex-direction: column; gap: 10px; }
+  .tx-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .tx-card.flagged {
+    border-color: rgba(255, 59, 59, 0.65);
+    background: rgba(255, 59, 59, 0.08);
+  }
+  .tx-left { display: flex; align-items: center; gap: 11px; }
+  .tx-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: var(--bg-card-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    color: var(--brand-gold);
+    font-size: 13px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .tx-icon img { width: 100%; height: 100%; object-fit: cover; }
+  .tx-title { font-size: 13px; font-weight: 700; }
+  .tx-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .tx-reason { font-size: 11px; color: var(--brand-gold-soft); margin-top: 3px; font-weight: 600; }
+  .tx-right { text-align: right; }
+  .tx-amount { font-size: 13px; font-weight: 800; color: var(--mint-panel-dark); }
+  body.light-mode .tx-amount { color: var(--brand-green); }
+  .tx-amount.bad { color: var(--danger); }
+  .tx-status { font-size: 10px; color: var(--brand-gold); font-weight: 700; }
+
+  .empty-state {
+    background: var(--bg-card);
+    border: 1px dashed var(--border-color);
+    border-radius: 20px;
+    padding: 22px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .card-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 15px;
+    margin-bottom: 14px;
+  }
+  .form-group { margin-bottom: 11px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .form-control {
+    width: 100%;
+    background: var(--bg-app);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    padding: 11px 13px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  .camera-box {
+    width: 100%;
+    min-height: 185px;
+    max-height: 260px;
+    background: #020d08;
+    border-radius: 16px;
+    border: 2px dashed var(--brand-gold);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .camera-box video, .camera-box img {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+  }
+
+  .alarm-box {
+    display: none;
+    background: #2b0606;
+    border: 2px solid var(--danger);
+    border-radius: 18px;
+    padding: 14px;
+    margin-bottom: 14px;
+    color: #ffd6d6;
+  }
+  .alarm-box.active { display: block; }
+
+  .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+  .cal-dow { font-size: 11px; font-weight: 800; color: var(--brand-gold); }
+  .cal-day {
+    background: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 11px;
+    padding: 6px 2px;
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  .cal-day.today { border-color: var(--brand-gold); background: rgba(245, 179, 1, 0.16); }
+  .cal-day.selected { background: var(--mint-panel); color: #052216; font-weight: 800; }
+  .cal-day .et-num { font-size: 13px; font-weight: 800; }
+  .cal-day .gc-num { font-size: 9px; opacity: 0.72; }
+  .cal-day .has-income { width: 5px; height: 5px; border-radius: 50%; background: var(--brand-gold); margin-top: 2px; }
+
+  .bottom-nav-wrap {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 28px);
+    max-width: 412px;
+    z-index: 90;
+  }
+  .bottom-nav {
+    background: #03150e;
+    border: 1px solid rgba(167, 243, 160, 0.22);
+    border-radius: 999px;
+    padding: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .nav-btn {
+    background: transparent;
+    border: none;
+    color: #98bfa9;
+    padding: 8px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .nav-btn.active { background: var(--mint-panel); color: #052216; font-weight: 800; }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.78);
+    z-index: 160;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .receipt-sheet {
+    width: 100%;
+    max-width: 440px;
+    background: #062518;
+    color: #fff;
+    border-radius: 28px 28px 0 0;
+    padding: 20px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .mint-receipt-card {
+    background: linear-gradient(160deg, #b5f5af 0%, #86e27d 100%);
+    color: #052216;
+    border-radius: 22px;
+    padding: 16px;
+    margin: 14px 0;
+  }
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(5, 34, 22, 0.14);
+    font-size: 12px;
+  }
+  .detail-row:last-child { border-bottom: none; }
+
+  .toast {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #03150e;
+    color: #fff;
+    border: 1px solid var(--brand-gold);
+    padding: 10px 15px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 300;
+    display: none;
+    max-width: 92%;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<svg style="display:none;" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+</svg>
+
+<div class="toast" id="toastBox"></div>
+
+<!-- ONBOARDING / OWNER SETUP -->
+<div class="overlay-screen" id="authOverlay">
+  <div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div class="logo-badge">
+        <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+          <rect x="14" y="22" width="38" height="26" rx="7" fill="#005C34"/>
+          <circle cx="38" cy="18" r="11" fill="#F5B301"/>
+          <text x="38" y="22" text-anchor="middle" font-size="10" font-weight="800" fill="#052216">ብር</text>
+          <path d="M10 18L26 36L46 20" stroke="#F5B301" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title"><span style="color:#fff;">Yene</span><span class="birr">Birr</span></div>
+        <div class="brand-tagline">Auto OCR Scan • Manage • Save • Grow</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="setupStep" style="margin: 16px 0;">
+    <h2 style="font-size:22px; line-height:1.25; margin-bottom:8px;">የባለቤቱ ስም (Owner Name) እና PIN</h2>
+    <p style="font-size:13px; color:#b7d7c5; margin-bottom:14px;">
+      ደረሰኝ ሲ scan ሲደረግ Transaction ID፣ <strong>for (ተቀባይ ስም)</strong>፣ መጠን እና ምክንያት በራሱ ይነበባሉ። <strong>for</strong> ስም ከ <strong>Owner Name</strong> ጋር ካልተመሳሰለ <strong>Alarm</strong> ይጮሃል።
+    </p>
+    <div class="form-group">
+      <label style="color:#ffd147;">የባለቤቱ ሙሉ ስም (Owner Name)</label>
+      <input type="text" id="setupOwnerName" class="form-control" placeholder="ለምሳሌ: Desalegn Getachew" />
+    </div>
+    <div class="form-group">
+      <label style="color:#ffd147;">4-አሃዝ የይለፍ ቁጥር (PIN)</label>
+      <input type="password" maxlength="4" id="setupPinInput" class="form-control" placeholder="1234" />
+    </div>
+    <button class="btn-mint" onclick="completeSetup()">ቀጥል • Start YeneBirr</button>
+  </div>
+
+  <div id="unlockStep" style="display:none;">
+    <p style="text-align:center; font-size:14px; color:#b7d7c5;">
+      Owner Name: <strong style="color:#ffd147;" id="lockOwnerDisplay"></strong> — PIN ያስገቡ
+    </p>
+    <div class="pin-dots">
+      <div class="pin-dot" id="d0"></div>
+      <div class="pin-dot" id="d1"></div>
+      <div class="pin-dot" id="d2"></div>
+      <div class="pin-dot" id="d3"></div>
+    </div>
+    <div class="pin-pad">
+      <button class="pin-key" onclick="pressPin('1')">1</button>
+      <button class="pin-key" onclick="pressPin('2')">2</button>
+      <button class="pin-key" onclick="pressPin('3')">3</button>
+      <button class="pin-key" onclick="pressPin('4')">4</button>
+      <button class="pin-key" onclick="pressPin('5')">5</button>
+      <button class="pin-key" onclick="pressPin('6')">6</button>
+      <button class="pin-key" onclick="pressPin('7')">7</button>
+      <button class="pin-key" onclick="pressPin('8')">8</button>
+      <button class="pin-key" onclick="pressPin('9')">9</button>
+      <button class="pin-key" onclick="clearPin()">C</button>
+      <button class="pin-key" onclick="pressPin('0')">0</button>
+      <button class="pin-key" onclick="checkPinSubmit()">OK</button>
+    </div>
+  </div>
+
+  <div style="font-size:11px; color:#98bfa9; text-align:center;">
+    ሂሳብ ከ <strong>0.00 ብር</strong> ይጀምራል • 24 ሰዓት Automatic ገቢ መቆጣጠሪያ
+  </div>
+</div>
+
+<!-- MAIN APP SHELL -->
+<div class="app-shell">
+  <div class="top-bar">
+    <div class="user-chip">
+      <div class="avatar-circle" id="ownerInitials">YB</div>
+      <div>
+        <div style="font-size:11px; color:var(--text-muted);">Owner Name (ባለቤት)</div>
+        <div style="font-size:14px; font-weight:800;" id="headerOwnerName">YeneBirr User</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:7px;">
+      <button class="icon-btn" onclick="stopAlarmSound()" title="Stop Alarm"><svg class="ico"><use href="#i-mute"/></svg></button>
+      <button class="icon-btn" onclick="toggleTheme()" title="Theme"><svg class="ico"><use href="#i-moon"/></svg></button>
+      <button class="icon-btn" onclick="openNotifications()" title="Alerts">
+        <svg class="ico"><use href="#i-bell"/></svg><span class="badge-dot" id="notifDot" style="display:none;"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="et-clock-strip">
+    <div>
+      <strong id="liveEtTime">--:--:-- ቀን</strong>
+      <span id="liveGcTime">Intl: --:--:--</span>
+    </div>
+    <div style="text-align:right;">
+      <strong id="liveEtDate">-- -- ---- ዓ.ም</strong>
+      <span id="liveGcDate">-- --- ----</span>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: HOME DASHBOARD -->
+  <div class="screen active" id="screen-home">
+    <div class="mint-hero-card">
+      <div class="hero-top-row">
+        <span>የ24 ሰዓት ገቢ (24h Daily Income)</span>
+        <span class="countdown-pill" id="countdownBadge">24:00:00</span>
+      </div>
+      <div class="balance-amount" id="dailyBalanceText">0.00 ብር</div>
+      <div class="balance-sub" id="dailyStatsSub">የተመዘገቡ ደረሰኞች: 0 • ከ24 ሰዓት በኋላ ወደ History ይዛወራል</div>
+
+      <div class="wallet-pill-bar">
+        <span>Active (24h): <strong id="activeCountPill">0</strong></span>
+        <span>Alerts/Issues: <strong id="flaggedCountPill" style="color:#991b1b;">0</strong></span>
+      </div>
+
+      <div class="quick-actions">
+        <div class="qa-item" onclick="switchTab('scan')">
+          <div class="qa-circle gold"><svg class="ico ico-lg"><use href="#i-scan"/></svg></div>
+          <span>Scan ደረሰኝ</span>
+        </div>
+        <div class="qa-item" onclick="switchTab('calendar')">
+          <div class="qa-circle"><svg class="ico ico-lg"><use href="#i-cal"/></svg></div>
+          <span>Calendar</span>
+        </div>
+        <div class="qa-item" onclick="switchTab('history')">
+          <div class="qa-circle"><svg class="ico ico-lg"><use href="#i-hist"/></svg></div>
+          <span>History</span>
+        </div>
+        <div class="qa-item" onclick="switchTab('settings')">
+          <div class="qa-circle"><svg class="ico ico-lg"><use href="#i-gear"/></svg></div>
+          <span>Owner & PIN</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="shield-banner">
+      <div style="display:flex; align-items:flex-start; gap:8px;">
+        <svg class="ico ico-lg" style="color:#f5b301; margin-top:2px;"><use href="#i-shield"/></svg>
+        <div>
+          <h4>for (Owner Name) & Fraud Guard</h4>
+          <p>በደረሰኙ ላይ ያለው <strong>for</strong> ስም ከ Owner Name ጋር መመሳሰል አለበት።</p>
+        </div>
+      </div>
+      <button class="shield-btn" onclick="switchTab('scan')">Scan Now</button>
+    </div>
+
+    <div class="section-header">
+      <h3>የ24 ሰዓት ገቢ ደረሰኞች</h3>
+      <button class="link-btn" onclick="switchTab('history')">ሁሉንም እይ</button>
+    </div>
+    <div class="tx-list" id="activeReceiptList"></div>
+  </div>
+
+  <!-- SCREEN 2: SMART FULL-INFO OCR SCANNER -->
+  <div class="screen" id="screen-scan">
+    <div class="section-header">
+      <h3>Smart Full-Info Receipt Scan</h3>
+      <button class="link-btn" onclick="triggerCameraCapture()">ካሜራ ክፈት</button>
+    </div>
+
+    <div class="alarm-box" id="alarmAlertBox">
+      <div style="font-size:14px; font-weight:800; color:#ff6b6b;">ALARM! የተሳሳተ / ተደጋጋሚ / FAKE TRANSACTION!</div>
+      <p id="alarmReasonText" style="font-size:12px; margin:6px 0 10px; line-height:1.45;"></p>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-danger" style="padding:10px;" onclick="logRejectedReceipt()">ምክንያቱን መዝግብ (Log Issue)</button>
+        <button class="btn-gold" style="padding:10px; width:auto;" onclick="stopAlarmSound()">አቁም</button>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <div class="camera-box">
+        <video id="videoStream" autoplay playsinline style="display:none;"></video>
+        <img id="capturedImg" style="display:none;" alt="Scanned Receipt" />
+        <div id="cameraPlaceholder" style="text-align:center; padding:12px;">
+          <svg class="ico ico-lg" style="width:32px; height:32px; color:#f5b301;"><use href="#i-scan"/></svg>
+          <div style="font-size:13px; font-weight:800; margin-top:6px;">ደረሰኝ በካሜራ ያንሱ ወይም Photo Upload ያድርጉ</div>
+          <div style="font-size:11px; color:var(--text-muted);">Transaction ID፣ <strong>for (Owner Name)</strong>፣ መጠን እና ምክንያት በ Scan ይነበባሉ</div>
+        </div>
+      </div>
+
+      <input type="file" id="cameraFileInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImageFile(event)" />
+      <input type="file" id="photoFileInput" accept="image/*" style="display:none;" onchange="handleImageFile(event)" />
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+        <button class="btn-gold" type="button" onclick="triggerCameraCapture()">
+          <svg class="ico"><use href="#i-scan"/></svg> ካሜራ አንሳ
+        </button>
+        <button class="btn-mint" type="button" style="border-radius:14px; padding:13px 10px; font-size:13px;" onclick="triggerPhotoUpload()">
+          <svg class="ico"><use href="#i-img"/></svg> Photo Upload
+        </button>
+      </div>
+
+      <button id="snapLiveBtn" class="btn-mint" style="display:none; margin-bottom:10px; border-radius:14px; padding:11px;" onclick="snapFromLiveVideo()">አሁን Scan / ፎቶ ያዝ</button>
+
+      <div id="scanStatusText" style="font-size:12px; color:var(--brand-gold); margin-bottom:10px; font-weight:700; line-height:1.4;"></div>
+
+      <div class="form-group">
+        <label>የባንክ / የክፍያ ዓይነት (Bank / Payment)</label>
+        <select id="recBankInput" class="form-control">
+          <option value="CBE (Commercial Bank of Ethiopia)">CBE (Commercial Bank of Ethiopia)</option>
+          <option value="Telebirr">Telebirr</option>
+          <option value="Awash Bank">Awash Bank</option>
+          <option value="Bank of Abyssinia">Bank of Abyssinia</option>
+          <option value="Dashen Bank">Dashen Bank</option>
+          <option value="CBE Birr / Coopay / Other Bank">CBE Birr / Coopay / Other Bank</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Transaction ID / Receipt No.</label>
+        <input type="text" id="recTxIdInput" class="form-control" placeholder="ለምሳሌ: FT26325YZKTT ወይም DK771WY8229" />
+      </div>
+
+      <div class="form-group">
+        <label>for (ተቀባይ ስም — ከ Owner Name ጋር መመሳሰል አለበት)</label>
+        <input type="text" id="recRecipientInput" class="form-control" placeholder="ከደረሰኙ ላይ የተነበበው 'for' ስም" />
+      </div>
+
+      <div class="form-group">
+        <label>መጠን (Amount in ብር / ETB)</label>
+        <input type="number" step="0.01" id="recAmountInput" class="form-control" placeholder="0.00" />
+      </div>
+
+      <div class="form-group">
+        <label>ምክንያት / ማስታወሻ (Reason / Note)</label>
+        <input type="text" id="recReasonInput" class="form-control" placeholder="ለምሳሌ: MB Transfer / የቀን ሽያጭ" />
+      </div>
+
+      <button class="btn-mint" onclick="verifyAndSaveReceipt()">አረጋግጥ እና ወደ 24h ገቢ መዝግብ</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: ETHIOPIAN 13-MONTH CALENDAR -->
+  <div class="screen" id="screen-calendar">
+    <div class="section-header">
+      <h3>የኢትዮጵያ ካላንደር (13 ወራት)</h3>
+      <button class="link-btn" onclick="resetCalToday()">ዛሬ (Today)</button>
+    </div>
+
+    <div class="card-box">
+      <div class="cal-header">
+        <button class="icon-btn" onclick="changeEtMonth(-1)">&lt;</button>
+        <div style="text-align:center;">
+          <div id="calMonthTitle" style="font-weight:800; font-size:16px; color:var(--brand-gold);"></div>
+          <div id="calSubInfo" style="font-size:11px; color:var(--text-muted);"></div>
+        </div>
+        <button class="icon-btn" onclick="changeEtMonth(1)">&gt;</button>
+      </div>
+
+      <div class="cal-grid">
+        <div class="cal-dow">እሁድ</div>
+        <div class="cal-dow">ሰኞ</div>
+        <div class="cal-dow">ማክሰ</div>
+        <div class="cal-dow">ረቡዕ</div>
+        <div class="cal-dow">ሐሙስ</div>
+        <div class="cal-dow">አርብ</div>
+        <div class="cal-dow">ቅዳሜ</div>
+      </div>
+      <div class="cal-grid" id="calDaysGrid" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="section-header">
+      <h3 id="selectedDayTitle">የተመረጠው ቀን ገቢ</h3>
+      <strong id="selectedDaySum" style="color:var(--brand-gold);">0.00 ብር</strong>
+    </div>
+    <div class="tx-list" id="calendarDayReceipts"></div>
+  </div>
+
+  <!-- SCREEN 4: HISTORY & REASONS LOG -->
+  <div class="screen" id="screen-history">
+    <div class="section-header">
+      <h3>History & Reasons Log</h3>
+    </div>
+    <div class="form-group">
+      <input type="text" id="historySearch" class="form-control" placeholder="በ ID፣ for ስም፣ ባንክ ወይም ምክንያት ይፈልጉ..." oninput="renderAll()" />
+    </div>
+    <div class="tx-list" id="archiveReceiptList"></div>
+  </div>
+
+  <!-- SCREEN 5: OWNER, PIN, 24H TEST & BACKUP -->
+  <div class="screen" id="screen-settings">
+    <div class="section-header">
+      <h3>Owner Name፣ PIN፣ 24h & Backup</h3>
+    </div>
+
+    <div class="card-box">
+      <h4 style="margin-bottom:8px;">የባለቤቱ ስም (Owner Name — ለ 'for' ማወዳደሪያ)</h4>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="editOwnerInput" class="form-control" placeholder="Owner Name" />
+        <button class="btn-mint" style="width:auto; padding:0 16px; border-radius:12px;" onclick="updateOwnerName()">ቀይር</button>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <h4 style="margin-bottom:6px;">የ24 ሰዓት Auto-Archive ሙከራ</h4>
+      <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
+        24 ሰዓት ሲያልቅ ገቢው ከዋናው Dashboard ተነስቶ ወደ History እንዴት እንደሚገባ ይሞክሩ።
+      </p>
+      <button class="btn-gold" onclick="simulate24HoursPassed()">+24 ሰዓት አሳልፍ</button>
+    </div>
+
+    <div class="card-box">
+      <h4 style="margin-bottom:8px;">PIN Security</h4>
+      <div style="display:flex; gap:8px;">
+        <input type="password" maxlength="4" id="newPinInput" class="form-control" placeholder="አዲስ 4-አሃዝ PIN" />
+        <button class="btn-mint" style="width:auto; padding:0 16px; border-radius:12px;" onclick="updatePin()">ቀይር</button>
+      </div>
+      <button class="btn-gold" style="margin-top:10px; background:#144631; color:#fff;" onclick="lockAppNow()">አሁን ቆልፍ</button>
+    </div>
+
+    <div class="card-box">
+      <h4 style="margin-bottom:8px;">Backup & Restore</h4>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn-mint" style="border-radius:12px; padding:12px; font-size:13px;" onclick="exportBackup()">Backup አውርድ</button>
+        <button class="btn-gold" type="button" style="padding:12px; font-size:13px;" onclick="document.getElementById('backupFileInput').click()">Restore ጫን</button>
+        <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;" onchange="importBackup(event)" />
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav-wrap">
+    <div class="bottom-nav">
+      <button class="nav-btn active" id="nav-home" onclick="switchTab('home')"><svg class="ico"><use href="#i-home"/></svg> Home</button>
+      <button class="nav-btn" id="nav-scan" onclick="switchTab('scan')"><svg class="ico"><use href="#i-scan"/></svg> Scan</button>
+      <button class="nav-btn" id="nav-calendar" onclick="switchTab('calendar')"><svg class="ico"><use href="#i-cal"/></svg> Cal</button>
+      <button class="nav-btn" id="nav-history" onclick="switchTab('history')"><svg class="ico"><use href="#i-hist"/></svg> History</button>
+      <button class="nav-btn" id="nav-settings" onclick="switchTab('settings')"><svg class="ico"><use href="#i-gear"/></svg> More</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-backdrop" id="detailModal" onclick="closeDetailModal(event)">
+  <div class="receipt-sheet" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <button class="icon-btn" onclick="document.getElementById('detailModal').classList.remove('open')">&lt;-</button>
+      <strong>Receipt & Audit Details</strong>
+      <span style="width:36px;"></span>
+    </div>
+
+    <div style="text-align:center; margin-top:12px;">
+      <div id="modalAmount" style="font-size:30px; font-weight:800; color:#fff;">0.00 ብር</div>
+      <div id="modalBadgeText" style="font-size:12px; color:var(--mint-panel); font-weight:700; margin-top:2px;"></div>
+    </div>
+
+    <div class="mint-receipt-card" id="modalDetailsBody"></div>
+
+    <div id="modalImgWrap" style="margin-bottom:12px; display:none;">
+      <img id="modalReceiptImg" style="width:100%; max-height:200px; object-fit:contain; border-radius:14px; background:#000;" />
+    </div>
+
+    <button class="btn-mint" onclick="document.getElementById('detailModal').classList.remove('open')">ዝጋ (Close)</button>
+  </div>
+</div>
+
+<script>
+  const ET_MONTHS = [
+    "መስከረም", "ጥቅምት", "ኅዳር", "ታኅሣሥ", "ጥር", "የካቲት",
+    "መጋቢት", "ሚያዝያ", "ግንቦት", "ሰኔ", "ሐምሌ", "ነሐሴ", "ጳጉሜን"
+  ];
+  const ET_DAYS = ["እሁድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "አርብ", "ቅዳሜ"];
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function isEthiopianLeap(etYear) {
+    return (etYear % 4) === 3;
+  }
+
+  function toEthiopianDate(date) {
+    const gcYear = date.getFullYear();
+    const gcMonth = date.getMonth() + 1;
+    const gcDay = date.getDate();
+
+    const a = Math.floor((14 - gcMonth) / 12);
+    const y = gcYear + 4800 - a;
+    const m = gcMonth + 12 * a - 3;
+    const jdn = gcDay + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+
+    const r = (jdn - 1723856) % 1461;
+    const n = (r % 365) + 365 * Math.floor(r / 1460);
+    const etYear = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
+    const etMonth = Math.floor(n / 30) + 1;
+    const etDay = (n % 30) + 1;
+
+    return {
+      year: etYear,
+      month: etMonth,
+      day: etDay,
+      dayName: ET_DAYS[date.getDay()],
+      formatted: `${ET_MONTHS[etMonth - 1]} ${etDay}, ${etYear} ዓ.ም`
+    };
+  }
+
+  function formatEthiopianTime(date) {
+    const intlH = date.getHours();
+    const mins = String(date.getMinutes()).padStart(2, "0");
+    const secs = String(date.getSeconds()).padStart(2, "0");
+    let etHour = (intlH + 6) % 12;
+    if (etHour === 0) etHour = 12;
+    const period = (intlH >= 6 && intlH < 18) ? "ቀን" : "ሌሊት";
+    return {
+      etString: `${String(etHour).padStart(2, "0")}:${mins}:${secs} ${period}`,
+      intlString: `${String(intlH).padStart(2, "0")}:${mins}:${secs}`
+    };
+  }
+
+  // Loud Offline Alarm
+  let alarmCtx = null;
+  let alarmInterval = null;
+
+  function triggerLoudAlarm() {
+    stopAlarmSound();
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      alarmCtx = new AudioCtx();
+      let high = true;
+      alarmInterval = setInterval(() => {
+        if (!alarmCtx) return;
+        const osc = alarmCtx.createOscillator();
+        const gain = alarmCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(high ? 980 : 600, alarmCtx.currentTime);
+        gain.gain.setValueAtTime(0.45, alarmCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(alarmCtx.destination);
+        osc.start();
+        osc.stop(alarmCtx.currentTime + 0.18);
+        high = !high;
+      }, 220);
+    } catch (e) {}
+  }
+
+  function stopAlarmSound() {
+    if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+    if (alarmCtx) { alarmCtx.close().catch(() => {}); alarmCtx = null; }
+  }
+
+  // Storage
+  const STORE_RECEIPTS = "yenebirr_ocr_v2_receipts";
+  const STORE_OWNER = "yenebirr_ocr_v2_owner";
+  const STORE_PIN = "yenebirr_ocr_v2_pin";
+  const STORE_NOTIFS = "yenebirr_ocr_v2_notifs";
+
+  let receipts = JSON.parse(localStorage.getItem(STORE_RECEIPTS) || "[]");
+  let ownerName = localStorage.getItem(STORE_OWNER) || "";
+  let userPin = localStorage.getItem(STORE_PIN) || "1234";
+  let notifications = JSON.parse(localStorage.getItem(STORE_NOTIFS) || "[]");
+
+  let enteredPin = "";
+  let currentImageBase64 = "";
+  let currentImageHash = "";
+  let mediaStream = null;
+  let pendingIssuePayload = null;
+  let isScanningNow = false;
+
+  const todayEt = toEthiopianDate(new Date());
+  let viewEtYear = todayEt.year;
+  let viewEtMonth = todayEt.month;
+  let selectedEtDateStr = todayEt.formatted;
+
+  function saveAll() {
+    localStorage.setItem(STORE_RECEIPTS, JSON.stringify(receipts));
+    localStorage.setItem(STORE_NOTIFS, JSON.stringify(notifications));
+  }
+
+  function showToast(msg) {
+    const box = document.getElementById("toastBox");
+    box.textContent = msg;
+    box.style.display = "block";
+    clearTimeout(window._toastT);
+    window._toastT = setTimeout(() => { box.style.display = "none"; }, 3500);
+  }
+
+  function pushNotification(title, body) {
+    const t = formatEthiopianTime(new Date()).etString;
+    notifications.unshift({ title, body, time: t });
+    if (notifications.length > 40) notifications.pop();
+    document.getElementById("notifDot").style.display = "block";
+    saveAll();
+  }
+
+  function initAuthScreen() {
+    if (!ownerName) {
+      document.getElementById("setupStep").style.display = "block";
+      document.getElementById("unlockStep").style.display = "none";
+    } else {
+      document.getElementById("setupStep").style.display = "none";
+      document.getElementById("unlockStep").style.display = "block";
+      document.getElementById("lockOwnerDisplay").textContent = ownerName;
+    }
+    applyOwnerHeader();
+  }
+
+  function completeSetup() {
+    const nameVal = document.getElementById("setupOwnerName").value.trim();
+    const pinVal = document.getElementById("setupPinInput").value.trim();
+    if (!nameVal) { showToast("የባለቤቱን ስም (Owner Name) ያስገቡ"); return; }
+    if (!/^\d{4}$/.test(pinVal)) { showToast("4 አሃዝ PIN ያስገቡ"); return; }
+    ownerName = nameVal;
+    userPin = pinVal;
+    localStorage.setItem(STORE_OWNER, ownerName);
+    localStorage.setItem(STORE_PIN, userPin);
+    applyOwnerHeader();
+    document.getElementById("authOverlay").classList.add("hidden");
+    showToast(`እንኳን ደህና መጡ ${ownerName}! Balance: 0.00 ብር`);
+  }
+
+  function applyOwnerHeader() {
+    const display = ownerName || "YeneBirr User";
+    document.getElementById("headerOwnerName").textContent = display;
+    document.getElementById("editOwnerInput").value = ownerName;
+    const words = display.trim().split(/\s+/);
+    document.getElementById("ownerInitials").textContent = words.length > 1
+      ? (words[0][0] + words[1][0]).toUpperCase()
+      : display.slice(0, 2).toUpperCase();
+  }
+
+  function updateOwnerName() {
+    const val = document.getElementById("editOwnerInput").value.trim();
+    if (!val) { showToast("Owner Name ባዶ መሆን አይችልም"); return; }
+    ownerName = val;
+    localStorage.setItem(STORE_OWNER, ownerName);
+    applyOwnerHeader();
+    showToast("የባለቤቱ ስም (Owner Name) ተቀይሯል!");
+  }
+
+  function pressPin(d) {
+    if (enteredPin.length >= 4) return;
+    enteredPin += d;
+    updatePinDots();
+    if (enteredPin.length === 4) checkPinSubmit();
+  }
+
+  function clearPin() { enteredPin = ""; updatePinDots(); }
+
+  function checkPinSubmit() {
+    if (enteredPin === userPin) {
+      enteredPin = "";
+      updatePinDots();
+      document.getElementById("authOverlay").classList.add("hidden");
+      showToast(`ተከፍቷል — ${ownerName}`);
+    } else {
+      showToast("የተሳሳተ PIN!");
+      enteredPin = "";
+      updatePinDots();
+    }
+  }
+
+  function updatePinDots() {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById("d" + i).classList.toggle("filled", i < enteredPin.length);
+    }
+  }
+
+  function updatePin() {
+    const val = document.getElementById("newPinInput").value.trim();
+    if (!/^\d{4}$/.test(val)) { showToast("4 አሃዝ ቁጥር ብቻ ያስገቡ"); return; }
+    userPin = val;
+    localStorage.setItem(STORE_PIN, userPin);
+    document.getElementById("newPinInput").value = "";
+    showToast("PIN ተቀይሯል");
+  }
+
+  function lockAppNow() {
+    enteredPin = "";
+    updatePinDots();
+    initAuthScreen();
+    document.getElementById("authOverlay").classList.remove("hidden");
+  }
+
+  // Camera & Photo Upload
+  function triggerCameraCapture() {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } })
+        .then(stream => {
+          mediaStream = stream;
+          const v = document.getElementById("videoStream");
+          v.srcObject = stream;
+          v.style.display = "block";
+          document.getElementById("capturedImg").style.display = "none";
+          document.getElementById("cameraPlaceholder").style.display = "none";
+          document.getElementById("snapLiveBtn").style.display = "inline-flex";
+          document.getElementById("scanStatusText").textContent = "ካሜራ ተከፍቷል — 'አሁን Scan / ፎቶ ያዝ' ይጫኑ";
+        })
+        .catch(() => {
+          document.getElementById("cameraFileInput").click();
+        });
+    } else {
+      document.getElementById("cameraFileInput").click();
+    }
+  }
+
+  function triggerPhotoUpload() {
+    stopCamera();
+    document.getElementById("photoFileInput").click();
+  }
+
+  function snapFromLiveVideo() {
+    const video = document.getElementById("videoStream");
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+    stopCamera();
+    runFullScan(dataUrl);
+  }
+
+  function stopCamera() {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+    document.getElementById("videoStream").style.display = "none";
+    document.getElementById("snapLiveBtn").style.display = "none";
+  }
+
+  function handleImageFile(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    stopCamera();
+    document.getElementById("scanStatusText").textContent = "ምስሉን በማንበብ ላይ...";
+
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        // High-contrast crop/scale for fast, accurate OCR
+        const canvas = document.createElement("canvas");
+        const maxW = 900;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        runFullScan(dataUrl, file.name || "");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
+
+  function computeImageHash(dataUrl) {
+    let h = 2166136261;
+    for (let i = 0; i < dataUrl.length; i += 7) {
+      h ^= dataUrl.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return String(h >>> 0);
+  }
+
+  function extractForRecipientName(text) {
+    const forMatch = text.match(/\bfor\s+([A-Za-z0-9\u1200-\u137F .'-]{2,45}?)(?=\s+(?:ETB|BIRR|on\b|with\b|transaction\b|reason\b)|\n|$)/i);
+    if (forMatch && forMatch[1]) {
+      return forMatch[1].trim().replace(/\s+/g, " ");
+    }
+    return "";
+  }
+
+  function parseReceiptText(text) {
+    // 1. Bank detection
+    const low = text.toLowerCase();
+    const bankSel = document.getElementById("recBankInput");
+    if (low.includes("telebirr")) bankSel.value = "Telebirr";
+    else if (low.includes("awash")) bankSel.value = "Awash Bank";
+    else if (low.includes("abyssinia")) bankSel.value = "Bank of Abyssinia";
+    else if (low.includes("dashen")) bankSel.value = "Dashen Bank";
+    else if (low.includes("commercial bank of ethiopia") || low.includes("cbe")) bankSel.value = "CBE (Commercial Bank of Ethiopia)";
+
+    // 2. Transaction ID (e.g. FT26325YZKTT, DK771WY8229, TX...)
+    const idLabelMatch = text.match(/(?:transaction\s*id|receipt\s*no|tx\s*id|ref)[:\s#-]*([A-Z0-9_-]{6,20})/i);
+    const genericIdMatch = text.match(/\b(?:FT|TX|TRX|REF|INV|REC|DK)[A-Z0-9_-]{4,18}\b/i);
+    const foundId = (idLabelMatch && idLabelMatch[1]) || (genericIdMatch && genericIdMatch[0]);
+    if (foundId) {
+      document.getElementById("recTxIdInput").value = foundId.toUpperCase();
+    }
+
+    // 3. Recipient name from `for <Name>`
+    const extractedFor = extractForRecipientName(text);
+    if (extractedFor) {
+      document.getElementById("recRecipientInput").value = extractedFor;
+    }
+
+    // 4. Amount
+    const etbMatch = text.match(/(?:ETB|BIRR|ብር|debited|amount)[:\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2})?)/i);
+    if (etbMatch) {
+      const val = parseFloat(etbMatch[1].replace(/,/g, ""));
+      if (!isNaN(val) && val > 0) {
+        document.getElementById("recAmountInput").value = val.toFixed(2);
+      }
+    } else {
+      const decs = text.match(/\b\d{1,3}(?:,\d{3})*\.\d{2}\b/g);
+      if (decs && decs.length > 0) {
+        const nums = decs.map(d => parseFloat(d.replace(/,/g, ""))).filter(n => n > 0 && n < 10000000);
+        if (nums.length > 0) {
+          // Prefer total/debited or largest reasonable receipt amount
+          document.getElementById("recAmountInput").value = Math.max(...nums).toFixed(2);
+        }
+      }
+    }
+
+    // 5. Reason
+    const reasonMatch = text.match(/Reason[:\s-]*([^\n.]+)/i);
+    if (reasonMatch && reasonMatch[1].trim()) {
+      document.getElementById("recReasonInput").value = reasonMatch[1].trim().slice(0, 50);
+    }
+
+    // Check `for` name vs Owner Name
+    const expectedOwner = (ownerName || "").trim();
+    if (extractedFor && expectedOwner && !nameMatchesOwner(extractedFor, expectedOwner)) {
+      showAlarm(
+        "የተቀባይ ስም (for) ከ Owner Name ጋር አልተመሳሰለም",
+        `በደረሰኙ ላይ የተነበበው "for ${extractedFor}" ከባለቤቱ ስም "${expectedOwner}" ጋር አይመሳሰልም።`,
+        {
+          bank: bankSel.value,
+          txId: document.getElementById("recTxIdInput").value.trim().toUpperCase() || "N/A",
+          recipient: extractedFor,
+          amount: parseFloat(document.getElementById("recAmountInput").value) || 0,
+          reason: `for ስም አልተመሳሰለም (for: ${extractedFor} != Owner: ${expectedOwner})`
+        }
+      );
+    }
+  }
+
+  async function runFullScan(dataUrl, fileName) {
+    if (isScanningNow) return;
+    isScanningNow = true;
+
+    currentImageBase64 = dataUrl;
+    currentImageHash = computeImageHash(dataUrl);
+    document.getElementById("alarmAlertBox").classList.remove("active");
+    stopAlarmSound();
+
+    const imgEl = document.getElementById("capturedImg");
+    imgEl.src = dataUrl;
+    imgEl.style.display = "block";
+    document.getElementById("cameraPlaceholder").style.display = "none";
+
+    // Duplicate image check
+    const dup = receipts.find(r => r.imageHash && r.imageHash === currentImageHash);
+    if (dup) {
+      isScanningNow = false;
+      showAlarm(
+        "ተደጋጋሚ ምስል / ደረሰኝ",
+        `ይህ የደረሰኝ ምስል ቀድሞ በ ID "${dup.txId}" (${dup.amount.toFixed(2)} ብር) ተመዝግቧል።`,
+        { bank: dup.bank, txId: dup.txId, recipient: dup.recipient, amount: dup.amount, reason: `Duplicate Image (${dup.txId})` }
+      );
+      return;
+    }
+
+    const statusEl = document.getElementById("scanStatusText");
+    statusEl.textContent = "Scan በማድረግ ላይ (Transaction ID, for ስም, መጠን, ምክንያት)...";
+
+    // Also try filename hint if present
+    if (fileName) {
+      const fnId = fileName.match(/\b(?:FT|TX|TRX|REF|INV|REC|DK)[A-Z0-9_-]{4,18}\b/i);
+      if (fnId && !document.getElementById("recTxIdInput").value) {
+        document.getElementById("recTxIdInput").value = fnId[0].toUpperCase();
+      }
+    }
+
+    try {
+      if (window.Tesseract && navigator.onLine !== false) {
+        const ocrPromise = Tesseract.recognize(dataUrl, "eng");
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("OCR Timeout")), 8500)
+        );
+        const res = await Promise.race([ocrPromise, timeoutPromise]);
+        const rawText = (res && res.data && res.data.text) ? res.data.text : "";
+        parseReceiptText(rawText);
+        statusEl.textContent = "Scan ተጠናቋል! የተነበበውን Transaction ID፣ 'for' ስም እና መጠን አረጋግጠው ይመዝግቡ።";
+      } else {
+        statusEl.textContent = "ምስሉ ተይዟል (Offline/No OCR) — Transaction ID፣ 'for' ስም እና መጠን ያስገቡ።";
+      }
+    } catch (err) {
+      statusEl.textContent = "ምስሉ ተይዟል — Transaction ID፣ 'for' ስም እና መጠን አረጋግጠው ይመዝግቡ።";
+    } finally {
+      isScanningNow = false;
+    }
+  }
+
+  function nameMatchesOwner(recipient, expected) {
+    if (!expected) return true;
+    const a = recipient.trim().toLowerCase().replace(/\s+/g, " ");
+    const b = expected.trim().toLowerCase().replace(/\s+/g, " ");
+    if (a === b || a.includes(b) || b.includes(a)) return true;
+    const recParts = a.split(" ").filter(x => x.length >= 2);
+    const ownParts = b.split(" ").filter(x => x.length >= 2);
+    if (ownParts.length === 0) return false;
+    const matched = ownParts.filter(p => recParts.includes(p)).length;
+    return matched >= Math.min(2, ownParts.length);
+  }
+
+  function checkFakeTxId(txId) {
+    const u = txId.toUpperCase();
+    if (u.length < 5) return "የ Transaction ID ቁጥር በጣም አጭር ነው (Fake/Invalid)";
+    if (/^(TEST|FAKE|0000+|1111+|1234+|XXXX+)/.test(u)) return "Fake ወይም የተሳሳተ Transaction ID";
+    return null;
+  }
+
+  function showAlarm(title, msg, payload) {
+    pendingIssuePayload = payload;
+    document.getElementById("alarmReasonText").textContent = `${title} — ${msg}`;
+    document.getElementById("alarmAlertBox").classList.add("active");
+    triggerLoudAlarm();
+    pushNotification(`ALARM: ${title}`, msg);
+    showToast(`ALARM: ${title}!`);
+  }
+
+  function verifyAndSaveReceipt() {
+    const bank = document.getElementById("recBankInput").value;
+    const txId = document.getElementById("recTxIdInput").value.trim().toUpperCase();
+    const recipient = document.getElementById("recRecipientInput").value.trim();
+    const amount = parseFloat(document.getElementById("recAmountInput").value);
+    const reason = document.getElementById("recReasonInput").value.trim() || "የደረሰኝ ገቢ";
+
+    if (!txId || !recipient || isNaN(amount) || amount <= 0) {
+      showToast("እባክዎ Transaction ID፣ for (ተቀባይ ስም) እና መጠን ያስገቡ");
+      return;
+    }
+
+    const dupId = receipts.find(r => !r.isIssue && r.txId === txId);
+    if (dupId) {
+      showAlarm(
+        "ተደጋጋሚ Transaction ID",
+        `ID "${txId}" ቀድሞ በ ${dupId.amount.toFixed(2)} ብር ተመዝግቧል።`,
+        { bank, txId, recipient, amount, reason: `Duplicate ID (${txId})` }
+      );
+      return;
+    }
+
+    const fakeReason = checkFakeTxId(txId);
+    if (fakeReason) {
+      showAlarm(
+        "Fake Transaction ID",
+        `${fakeReason}: "${txId}"`,
+        { bank, txId, recipient, amount, reason: fakeReason }
+      );
+      return;
+    }
+
+    const expectedOwner = ownerName || "Owner";
+    if (!nameMatchesOwner(recipient, expectedOwner)) {
+      showAlarm(
+        "የተቀባይ ስም (for) ከ Owner Name ጋር አልተመሳሰለም",
+        `for "${recipient}" ከባለቤቱ ስም (Owner Name) "${expectedOwner}" ጋር አይመሳሰልም።`,
+        { bank, txId, recipient, amount, reason: `for ስም አልተመሳሰለም (for: ${recipient} != Owner: ${expectedOwner})` }
+      );
+      return;
+    }
+
+    stopAlarmSound();
+    document.getElementById("alarmAlertBox").classList.remove("active");
+    const now = new Date();
+    const etD = toEthiopianDate(now);
+    const etT = formatEthiopianTime(now);
+
+    receipts.unshift({
+      id: "YB-" + Date.now(),
+      isIssue: false,
+      bank,
+      txId,
+      recipient,
+      amount,
+      reason,
+      createdAt: now.getTime(),
+      etDate: etD.formatted,
+      etTime: etT.etString,
+      intlTime: etT.intlString,
+      gcDate: now.toLocaleDateString(),
+      image: currentImageBase64,
+      imageHash: currentImageHash,
+      expiredNotified: false
+    });
+
+    saveAll();
+    resetScanForm();
+    pushNotification("ገቢ ተመዝግቧል", `for ${recipient} • ${bank} (${txId}): +${amount.toFixed(2)} ብር`);
+    showToast(`+${amount.toFixed(2)} ብር ተመዝግቧል!`);
+    switchTab("home");
+    renderAll();
+  }
+
+  function logRejectedReceipt() {
+    if (!pendingIssuePayload) return;
+    stopAlarmSound();
+    const now = new Date();
+    const etD = toEthiopianDate(now);
+    const etT = formatEthiopianTime(now);
+
+    receipts.unshift({
+      id: "ERR-" + Date.now(),
+      isIssue: true,
+      bank: pendingIssuePayload.bank || "Bank",
+      txId: pendingIssuePayload.txId || "N/A",
+      recipient: pendingIssuePayload.recipient || "Unknown",
+      amount: pendingIssuePayload.amount || 0,
+      reason: pendingIssuePayload.reason || "የተሳሳተ / ተደጋጋሚ ደረሰኝ",
+      createdAt: now.getTime(),
+      etDate: etD.formatted,
+      etTime: etT.etString,
+      intlTime: etT.intlString,
+      gcDate: now.toLocaleDateString(),
+      image: currentImageBase64,
+      imageHash: currentImageHash,
+      expiredNotified: true
+    });
+
+    saveAll();
+    pendingIssuePayload = null;
+    document.getElementById("alarmAlertBox").classList.remove("active");
+    resetScanForm();
+    showToast("ችግሩና ምክንያቱ በ History ውስጥ ተመዝግቧል");
+    switchTab("history");
+    renderAll();
+  }
+
+  function resetScanForm() {
+    document.getElementById("recTxIdInput").value = "";
+    document.getElementById("recRecipientInput").value = "";
+    document.getElementById("recAmountInput").value = "";
+    document.getElementById("recReasonInput").value = "";
+    document.getElementById("scanStatusText").textContent = "";
+    currentImageBase64 = "";
+    currentImageHash = "";
+    document.getElementById("capturedImg").style.display = "none";
+    document.getElementById("cameraPlaceholder").style.display = "block";
+  }
+
+  function check24hExpirations() {
+    const now = Date.now();
+    let changed = false;
+    receipts.forEach(r => {
+      if (!r.isIssue && (now - r.createdAt) >= DAY_MS && !r.expiredNotified) {
+        r.expiredNotified = true;
+        changed = true;
+        pushNotification("የ24 ሰዓት ገቢ ተጠናቋል", `ID ${r.txId} (${r.amount.toFixed(2)} ብር) ወደ History ተዛውሯል።`);
+      }
+    });
+    if (changed) saveAll();
+  }
+
+  function simulate24HoursPassed() {
+    const now = Date.now();
+    const activeValid = receipts.filter(r => !r.isIssue && (now - r.createdAt) < DAY_MS);
+    if (activeValid.length === 0) {
+      showToast("በአሁኑ ሰዓት Active የሆነ የ24 ሰዓት ገቢ የለም");
+      return;
+    }
+    receipts.forEach(r => {
+      if (!r.isIssue && (now - r.createdAt) < DAY_MS) {
+        r.createdAt = now - DAY_MS - 1000;
+      }
+    });
+    check24hExpirations();
+    renderAll();
+    showToast("24 ሰዓት አልፏል! Dashboard ወደ 0.00 ብር ተመልሷል።");
+    switchTab("home");
+  }
+
+  function renderAll() {
+    check24hExpirations();
+    const now = Date.now();
+    const activeValid = receipts.filter(r => !r.isIssue && (now - r.createdAt) < DAY_MS);
+    const activeSum = activeValid.reduce((s, r) => s + r.amount, 0);
+    const flaggedCount = receipts.filter(r => r.isIssue).length;
+
+    document.getElementById("dailyBalanceText").textContent = `${activeSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ብር`;
+    document.getElementById("dailyStatsSub").textContent = `የተመዘገቡ ደረሰኞች: ${activeValid.length} • ከ24 ሰዓት በኋላ ወደ History ይዛወራል`;
+    document.getElementById("activeCountPill").textContent = activeValid.length;
+    document.getElementById("flaggedCountPill").textContent = flaggedCount;
+
+    const activeList = document.getElementById("activeReceiptList");
+    activeList.innerHTML = activeValid.length === 0
+      ? `<div class="empty-state"><strong>0.00 ብር</strong><br>ባለፉት 24 ሰዓታት የተመዘገበ ደረሰኝ የለም።<br><strong>Scan ደረሰኝ</strong> ይጫኑ።</div>`
+      : activeValid.map(r => txCardHTML(r, true)).join("");
+
+    const q = (document.getElementById("historySearch")?.value || "").toLowerCase();
+    const filtered = receipts.filter(r =>
+      r.txId.toLowerCase().includes(q) ||
+      r.recipient.toLowerCase().includes(q) ||
+      r.bank.toLowerCase().includes(q) ||
+      r.reason.toLowerCase().includes(q) ||
+      r.etDate.toLowerCase().includes(q)
+    );
+    const archList = document.getElementById("archiveReceiptList");
+    archList.innerHTML = filtered.length === 0
+      ? `<div class="empty-state">ምንም ደረሰኝ ወይም ማስታወሻ አልተገኘም።</div>`
+      : filtered.map(r => txCardHTML(r, !r.isIssue && (now - r.createdAt) < DAY_MS)).join("");
+
+    renderCalendar();
+  }
+
+  function txCardHTML(r, isActive) {
+    const thumb = r.image ? `<img src="${r.image}" alt="Receipt" />` : (r.isIssue ? "ERR" : r.bank.slice(0, 2).toUpperCase());
+    const statusText = r.isIssue ? "FLAGGED" : (isActive ? "Active 24h" : "Archived");
+    return `
+      <div class="tx-card ${r.isIssue ? "flagged" : ""}" onclick="openReceiptDetail('${r.id}')">
+        <div class="tx-left">
+          <div class="tx-icon">${thumb}</div>
+          <div>
+            <div class="tx-title">for ${r.recipient} • ${r.bank}</div>
+            <div class="tx-meta">ID: ${r.txId} • ${r.etDate} (${r.etTime})</div>
+            <div class="tx-reason">ምክንያት: ${r.reason}</div>
+          </div>
+        </div>
+        <div class="tx-right">
+          <div class="tx-amount ${r.isIssue ? "bad" : ""}">${r.isIssue ? "ALERT" : "+" + r.amount.toFixed(2) + " ብር"}</div>
+          <div class="tx-status">${statusText}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function openReceiptDetail(id) {
+    const r = receipts.find(item => item.id === id);
+    if (!r) return;
+    document.getElementById("modalAmount").textContent = `${r.amount.toFixed(2)} ብር`;
+    document.getElementById("modalBadgeText").textContent = r.isIssue
+      ? "የተሳሳተ / የተከለከለ ደረሰኝ"
+      : "የተረጋገጠ ገቢ";
+
+    document.getElementById("modalDetailsBody").innerHTML = `
+      <div class="detail-row"><span>Transaction ID</span><strong>${r.txId}</strong></div>
+      <div class="detail-row"><span>ባንክ</span><strong>${r.bank}</strong></div>
+      <div class="detail-row"><span>for (ተቀባይ ስም)</span><strong>${r.recipient}</strong></div>
+      <div class="detail-row"><span>Owner Name</span><strong>${ownerName || "N/A"}</strong></div>
+      <div class="detail-row"><span>ምክንያት</span><strong>${r.reason}</strong></div>
+      <div class="detail-row"><span>የኢትዮጵያ ቀን</span><strong>${r.etDate}</strong></div>
+      <div class="detail-row"><span>የኢትዮጵያ ሰዓት</span><strong>${r.etTime}</strong></div>
+      <div class="detail-row"><span>International</span><strong>${r.gcDate} ${r.intlTime}</strong></div>
+    `;
+
+    const imgWrap = document.getElementById("modalImgWrap");
+    if (r.image) {
+      document.getElementById("modalReceiptImg").src = r.image;
+      imgWrap.style.display = "block";
+    } else {
+      imgWrap.style.display = "none";
+    }
+    document.getElementById("detailModal").classList.add("open");
+  }
+
+  function closeDetailModal(e) {
+    if (e.target.id === "detailModal") document.getElementById("detailModal").classList.remove("open");
+  }
+
+  function changeEtMonth(delta) {
+    viewEtMonth += delta;
+    if (viewEtMonth > 13) { viewEtMonth = 1; viewEtYear++; }
+    if (viewEtMonth < 1) { viewEtMonth = 13; viewEtYear--; }
+    renderCalendar();
+  }
+
+  function resetCalToday() {
+    const t = toEthiopianDate(new Date());
+    viewEtYear = t.year;
+    viewEtMonth = t.month;
+    selectedEtDateStr = t.formatted;
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    const maxDays = viewEtMonth === 13 ? (isEthiopianLeap(viewEtYear) ? 6 : 5) : 30;
+    document.getElementById("calMonthTitle").textContent = `${ET_MONTHS[viewEtMonth - 1]} ${viewEtYear} ዓ.ም`;
+    document.getElementById("calSubInfo").textContent = viewEtMonth === 13
+      ? `ጳጉሜን (${maxDays} ቀናት - ${isEthiopianLeap(viewEtYear) ? "Leap Year" : "መደበኛ"})`
+      : `ወር ${viewEtMonth} ከ 13 • ${maxDays} ቀናት`;
+
+    const grid = document.getElementById("calDaysGrid");
+    let html = "";
+    const curEt = toEthiopianDate(new Date());
+
+    for (let d = 1; d <= maxDays; d++) {
+      const label = `${ET_MONTHS[viewEtMonth - 1]} ${d}, ${viewEtYear} ዓ.ም`;
+      const dayTx = receipts.filter(r => !r.isIssue && r.etDate === label);
+      const isToday = curEt.year === viewEtYear && curEt.month === viewEtMonth && curEt.day === d;
+      const isSel = selectedEtDateStr === label;
+      html += `
+        <div class="cal-day ${isToday ? "today" : ""} ${isSel ? "selected" : ""}" onclick="selectEtDay('${label}')">
+          <span class="et-num">${d}</span>
+          <span class="gc-num">${ET_MONTHS[viewEtMonth - 1].slice(0,2)}</span>
+          ${dayTx.length > 0 ? '<span class="has-income"></span>' : ""}
+        </div>
+      `;
+    }
+    grid.innerHTML = html;
+
+    const selTx = receipts.filter(r => !r.isIssue && r.etDate === selectedEtDateStr);
+    const selSum = selTx.reduce((s, r) => s + r.amount, 0);
+    document.getElementById("selectedDayTitle").textContent = selectedEtDateStr;
+    document.getElementById("selectedDaySum").textContent = `${selSum.toFixed(2)} ብር`;
+    document.getElementById("calendarDayReceipts").innerHTML = selTx.length
+      ? selTx.map(r => txCardHTML(r, true)).join("")
+      : `<div class="empty-state">በዚህ ቀን የተመዘገበ ትክክለኛ ገቢ የለም።</div>`;
+  }
+
+  function selectEtDay(label) { selectedEtDateStr = label; renderCalendar(); }
+
+  function updateLiveClocks() {
+    const now = new Date();
+    const etD = toEthiopianDate(now);
+    const etT = formatEthiopianTime(now);
+
+    document.getElementById("liveEtTime").textContent = etT.etString;
+    document.getElementById("liveGcTime").textContent = `Intl: ${etT.intlString}`;
+    document.getElementById("liveEtDate").textContent = `${etD.dayName}፣ ${etD.formatted}`;
+    document.getElementById("liveGcDate").textContent = now.toDateString();
+
+    const active = receipts.filter(r => !r.isIssue && (now.getTime() - r.createdAt) < DAY_MS);
+    const badge = document.getElementById("countdownBadge");
+    if (active.length === 0) {
+      badge.textContent = "24:00:00";
+    } else {
+      const oldest = Math.min(...active.map(r => r.createdAt));
+      const rem = Math.max(0, DAY_MS - (now.getTime() - oldest));
+      const h = String(Math.floor(rem / 3600000)).padStart(2, "0");
+      const m = String(Math.floor((rem % 3600000) / 60000)).padStart(2, "0");
+      const s = String(Math.floor((rem % 60000) / 1000)).padStart(2, "0");
+      badge.textContent = `${h}:${m}:${s}`;
+    }
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById("screen-" + tab).classList.add("active");
+    document.getElementById("nav-" + tab).classList.add("active");
+    if (tab !== "scan") stopCamera();
+    renderAll();
+  }
+
+  function toggleTheme() { document.body.classList.toggle("light-mode"); }
+
+  function openNotifications() {
+    document.getElementById("notifDot").style.display = "none";
+    if (notifications.length === 0) { showToast("አዲስ ማሳወቂያ የለም"); return; }
+    const n = notifications[0];
+    showToast(`${n.title}: ${n.body}`);
+  }
+
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify({ ownerName, receipts, notifications }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `YeneBirr_Backup_${Date.now()}.json`;
+    a.click();
+    showToast("Backup ወርዷል!");
+  }
+
+  function importBackup(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data.receipts)) {
+          receipts = data.receipts;
+          if (data.ownerName) {
+            ownerName = data.ownerName;
+            localStorage.setItem(STORE_OWNER, ownerName);
+            applyOwnerHeader();
+          }
+          saveAll();
+          renderAll();
+          showToast("Backup ተመልሷል!");
+        }
+      } catch (err) { showToast("የተሳሳተ የBackup ፋይል"); }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
+  initAuthScreen();
+  setInterval(updateLiveClocks, 1000);
+  setInterval(renderAll, 15000);
+  updateLiveClocks();
+  renderAll();
+</script>
+</body>
+</html>
